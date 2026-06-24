@@ -7,19 +7,22 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
-  Platform,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
-import { Audio } from 'expo-audio';
 import { router } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
-import { AudioProcessor, formatFileSize } from '../src/utils/audioProcessor';
-import { BannerAd } from '../src/components/AdMob';
+import { MaterialIcons, FontAwesome } from '@expo/vector-icons';
+import { formatFileSize } from '../src/utils/audioProcessor';
+import { BannerAd, useRewardedAd } from '../src/components/AdMob';
+import { APP_CONFIG } from '../src/config/appConfig';
 
 export default function HomeScreen() {
   const [selectedFile, setSelectedFile] = useState<any>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  
+  // Rewarded Ad hook
+  const { showAd, isLoaded: isAdLoaded, isLoading: isAdLoading } = useRewardedAd();
 
   const pickAudioFile = async () => {
     try {
@@ -45,7 +48,56 @@ export default function HomeScreen() {
       return;
     }
 
-    // Navigate to processing screen with file data
+    setIsPreparing(true);
+
+    try {
+      // Reklamani ko'rsatish
+      if (APP_CONFIG.ads.skipAds || !isAdLoaded) {
+        // Agar reklama yuklanmagan bo'lsa yoki skip qilingan bo'lsa, to'g'ridan-to'g'ri o'tamiz
+        if (!APP_CONFIG.ads.skipAds && !isAdLoaded) {
+          Alert.alert(
+            'Reklama Yuklanmoqda',
+            'Reklama hozircha tayyor emas. Iltimos, biroz kuting va qaytadan urinib ko\'ring.',
+            [{ text: 'OK' }]
+          );
+          setIsPreparing(false);
+          return;
+        }
+        navigateToProcessing();
+      } else {
+        // Reklamani ko'rsatamiz
+        const rewardEarned = await showAd(
+          () => {
+            // Reward earned - foydalanuvchi reklamani to'liq ko'rdi
+            console.log('✅ Reward earned, allowing separation');
+          },
+          () => {
+            // Ad closed
+            console.log('Ad closed');
+          }
+        );
+
+        if (rewardEarned) {
+          // Reklama to'liq ko'rildi, ajratishni boshlaymiz
+          navigateToProcessing();
+        } else {
+          // Foydalanuvchi reklamani yopdi
+          Alert.alert(
+            'Reklama Yopildi',
+            'Audio ajratish uchun reklamani to\'liq ko\'rishingiz kerak. Iltimos, qaytadan urinib ko\'ring.',
+            [{ text: 'OK' }]
+          );
+          setIsPreparing(false);
+        }
+      }
+    } catch (error) {
+      console.error('Processing start error:', error);
+      Alert.alert('Xatolik', 'Jarayon boshlanmadi. Qaytadan urinib ko\'ring.');
+      setIsPreparing(false);
+    }
+  };
+
+  const navigateToProcessing = () => {
     router.push({
       pathname: '/processing',
       params: {
@@ -54,6 +106,24 @@ export default function HomeScreen() {
         fileSize: selectedFile.size,
       },
     });
+    setIsPreparing(false);
+  };
+
+  const openTelegramBot = async () => {
+    try {
+      const supported = await Linking.canOpenURL(APP_CONFIG.telegramBot.url);
+      if (supported) {
+        await Linking.openURL(APP_CONFIG.telegramBot.url);
+      } else {
+        Alert.alert(
+          'Telegram',
+          `Telegram bot: @${APP_CONFIG.telegramBot.username}`,
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (error) {
+      console.error('Telegram link error:', error);
+    }
   };
 
   return (
@@ -64,8 +134,10 @@ export default function HomeScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <MaterialIcons name="music-note" size={60} color="#8B5CF6" />
-          <Text style={styles.title}>Vocal Separator</Text>
+          <View style={styles.logoContainer}>
+            <MaterialIcons name="music-note" size={60} color="#8B5CF6" />
+          </View>
+          <Text style={styles.title}>{APP_CONFIG.appName}</Text>
           <Text style={styles.subtitle}>
             Ovoz va minusni ajratib bering
           </Text>
@@ -87,10 +159,29 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* Telegram Bot Card */}
+        <TouchableOpacity
+          style={styles.telegramCard}
+          onPress={openTelegramBot}
+          activeOpacity={0.8}
+          testID="telegram-bot-button"
+        >
+          <View style={styles.telegramIconContainer}>
+            <FontAwesome name="telegram" size={32} color="#0088cc" />
+          </View>
+          <View style={styles.telegramInfo}>
+            <Text style={styles.telegramTitle}>Bizning Telegram Bot</Text>
+            <Text style={styles.telegramSubtitle}>
+              @{APP_CONFIG.telegramBot.username}
+            </Text>
+          </View>
+          <MaterialIcons name="chevron-right" size={28} color="#0088cc" />
+        </TouchableOpacity>
+
         {/* File Selection */}
         <View style={styles.fileSection}>
           {selectedFile ? (
-            <View style={styles.selectedFileCard}>
+            <View style={styles.selectedFileCard} testID="selected-file-card">
               <View style={styles.fileIconContainer}>
                 <MaterialIcons name="audiotrack" size={32} color="#8B5CF6" />
               </View>
@@ -105,6 +196,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 onPress={() => setSelectedFile(null)}
                 style={styles.removeButton}
+                testID="remove-file-button"
               >
                 <MaterialIcons name="close" size={20} color="#EF4444" />
               </TouchableOpacity>
@@ -114,6 +206,7 @@ export default function HomeScreen() {
               style={styles.uploadButton}
               onPress={pickAudioFile}
               activeOpacity={0.7}
+              testID="upload-audio-button"
             >
               <MaterialIcons name="cloud-upload" size={48} color="#8B5CF6" />
               <Text style={styles.uploadText}>Audio fayl yuklang</Text>
@@ -124,23 +217,45 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Process Button */}
+        {/* Process Button with Ad Status */}
         {selectedFile && (
-          <TouchableOpacity
-            style={[styles.processButton, isProcessing && styles.processButtonDisabled]}
-            onPress={startProcessing}
-            disabled={isProcessing}
-            activeOpacity={0.8}
-          >
-            {isProcessing ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <>
-                <MaterialIcons name="play-arrow" size={24} color="#fff" />
-                <Text style={styles.processButtonText}>Ajratishni Boshlash</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={[
+                styles.processButton, 
+                (isPreparing || isAdLoading) && styles.processButtonDisabled
+              ]}
+              onPress={startProcessing}
+              disabled={isPreparing || isAdLoading}
+              activeOpacity={0.8}
+              testID="start-processing-button"
+            >
+              {isPreparing ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <>
+                  <MaterialIcons name="play-circle-filled" size={28} color="#fff" />
+                  <Text style={styles.processButtonText}>
+                    Reklamani ko{'\u2019'}rib ajratish
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            {/* Ad Status Indicator */}
+            <View style={styles.adStatusContainer}>
+              <MaterialIcons 
+                name={isAdLoaded ? "check-circle" : "hourglass-empty"} 
+                size={16} 
+                color={isAdLoaded ? "#10B981" : "#F59E0B"} 
+              />
+              <Text style={styles.adStatusText}>
+                {isAdLoaded 
+                  ? "Reklama tayyor - ajratishni boshlash mumkin" 
+                  : "Reklama yuklanmoqda..."}
+              </Text>
+            </View>
+          </>
         )}
 
         {/* Info */}
@@ -157,20 +272,32 @@ export default function HomeScreen() {
               <View style={styles.stepNumber}>
                 <Text style={styles.stepNumberText}>2</Text>
               </View>
-              <Text style={styles.stepText}>Ajratish jarayonini boshlang</Text>
+              <Text style={styles.stepText}>
+                Qisqa reklamani ko{'\u2019'}ring
+              </Text>
             </View>
             <View style={styles.infoStep}>
               <View style={styles.stepNumber}>
                 <Text style={styles.stepNumberText}>3</Text>
               </View>
-              <Text style={styles.stepText}>Natijalarni yuklab oling</Text>
+              <Text style={styles.stepText}>
+                Ajratishni boshlang va natijani yuklab oling
+              </Text>
             </View>
           </View>
+        </View>
+
+        {/* Footer Note */}
+        <View style={styles.footerNote}>
+          <MaterialIcons name="info-outline" size={14} color="#666" />
+          <Text style={styles.footerText}>
+            1 reklama = 1 ta minus ajratish imkoni
+          </Text>
         </View>
       </ScrollView>
 
       {/* Banner Ad at bottom */}
-      <BannerAd />
+      {APP_CONFIG.ads.showBanner && <BannerAd />}
     </SafeAreaView>
   );
 }
@@ -186,14 +313,22 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: 32,
-    marginTop: 20,
+    marginBottom: 24,
+    marginTop: 16,
+  },
+  logoContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: 24,
+    backgroundColor: '#8B5CF620',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   title: {
     fontSize: 32,
     fontWeight: 'bold',
     color: '#fff',
-    marginTop: 16,
   },
   subtitle: {
     fontSize: 16,
@@ -203,7 +338,7 @@ const styles = StyleSheet.create({
   featuresContainer: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    marginBottom: 32,
+    marginBottom: 24,
     paddingHorizontal: 10,
   },
   featureItem: {
@@ -213,6 +348,38 @@ const styles = StyleSheet.create({
   featureText: {
     fontSize: 12,
     color: '#9CA3AF',
+  },
+  telegramCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#0088cc40',
+  },
+  telegramIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: '#0088cc20',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  telegramInfo: {
+    flex: 1,
+    marginLeft: 16,
+  },
+  telegramTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  telegramSubtitle: {
+    fontSize: 14,
+    color: '#0088cc',
   },
   fileSection: {
     marginBottom: 24,
@@ -279,15 +446,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginBottom: 32,
+    marginBottom: 12,
   },
   processButtonDisabled: {
     opacity: 0.6,
   },
   processButtonText: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
     color: '#fff',
+  },
+  adStatusContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 24,
+  },
+  adStatusText: {
+    fontSize: 13,
+    color: '#9CA3AF',
   },
   infoContainer: {
     backgroundColor: '#1a1a1a',
@@ -295,6 +473,7 @@ const styles = StyleSheet.create({
     padding: 20,
     borderWidth: 1,
     borderColor: '#333',
+    marginBottom: 16,
   },
   infoTitle: {
     fontSize: 18,
@@ -327,5 +506,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#D1D5DB',
     flex: 1,
+  },
+  footerNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#666',
   },
 });

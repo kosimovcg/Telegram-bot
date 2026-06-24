@@ -6,15 +6,15 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
-  Platform,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons, FontAwesome } from '@expo/vector-icons';
 import { Audio } from 'expo-audio';
-import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { BannerAd } from '../src/components/AdMob';
+import { APP_CONFIG } from '../src/config/appConfig';
 
 type AudioTrack = 'vocals' | 'instrumental' | null;
 
@@ -156,6 +156,23 @@ export default function ResultScreen() {
     router.replace('/');
   };
 
+  const openTelegramBot = async () => {
+    try {
+      const supported = await Linking.canOpenURL(APP_CONFIG.telegramBot.url);
+      if (supported) {
+        await Linking.openURL(APP_CONFIG.telegramBot.url);
+      } else {
+        Alert.alert(
+          'Telegram',
+          `Telegram bot: @${APP_CONFIG.telegramBot.username}`,
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (error) {
+      console.error('Telegram link error:', error);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
@@ -262,11 +279,31 @@ export default function ResultScreen() {
           <TouchableOpacity
             style={styles.newButton}
             onPress={goHome}
+            testID="new-file-button"
           >
             <MaterialIcons name="add" size={24} color="#8B5CF6" />
             <Text style={styles.newButtonText}>Yangi Fayl</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Telegram Bot Card */}
+        <TouchableOpacity
+          style={styles.telegramCard}
+          onPress={openTelegramBot}
+          activeOpacity={0.8}
+          testID="result-telegram-button"
+        >
+          <View style={styles.telegramIconContainer}>
+            <FontAwesome name="telegram" size={28} color="#0088cc" />
+          </View>
+          <View style={styles.telegramInfo}>
+            <Text style={styles.telegramTitle}>Telegram Bot</Text>
+            <Text style={styles.telegramSubtitle}>
+              @{APP_CONFIG.telegramBot.username}
+            </Text>
+          </View>
+          <MaterialIcons name="open-in-new" size={24} color="#0088cc" />
+        </TouchableOpacity>
 
         {/* Info */}
         <View style={styles.infoBox}>
@@ -278,7 +315,7 @@ export default function ResultScreen() {
       </ScrollView>
 
       {/* Banner Ad */}
-      <BannerAd />
+      {APP_CONFIG.ads.showBanner && <BannerAd />}
     </SafeAreaView>
   );
 }
@@ -396,7 +433,39 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   actionButtons: {
-    marginBottom: 24,
+    marginBottom: 16,
+  },
+  telegramCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#0088cc40',
+  },
+  telegramIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#0088cc20',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  telegramInfo: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  telegramTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#fff',
+    marginBottom: 2,
+  },
+  telegramSubtitle: {
+    fontSize: 13,
+    color: '#0088cc',
   },
   newButton: {
     flexDirection: 'row',

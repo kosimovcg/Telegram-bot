@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AudioProcessor, ProcessingProgress } from '../src/utils/audioProcessor';
-import { useInterstitialAd } from '../src/components/AdMob';
 
 export default function ProcessingScreen() {
   const params = useLocalSearchParams();
@@ -24,12 +23,8 @@ export default function ProcessingScreen() {
   });
 
   const [pulseAnim] = useState(new Animated.Value(1));
-  const { loadAd, showAd } = useInterstitialAd();
 
   useEffect(() => {
-    // Load ad in background
-    loadAd();
-
     // Start pulse animation
     Animated.loop(
       Animated.sequence([
@@ -58,9 +53,6 @@ export default function ProcessingScreen() {
 
       const result = await processor.separateAudio(fileUri as string);
 
-      // Show ad after processing
-      const adShown = await showAd();
-      
       // Small delay before navigating
       setTimeout(() => {
         router.replace({
@@ -71,7 +63,7 @@ export default function ProcessingScreen() {
             fileName: fileName,
           },
         });
-      }, adShown ? 1000 : 500);
+      }, 500);
 
     } catch (error) {
       console.error('Processing error:', error);
