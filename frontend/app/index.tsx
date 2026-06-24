@@ -51,44 +51,43 @@ export default function HomeScreen() {
     setIsPreparing(true);
 
     try {
-      // Reklamani ko'rsatish
-      if (APP_CONFIG.ads.skipAds || !isAdLoaded) {
-        // Agar reklama yuklanmagan bo'lsa yoki skip qilingan bo'lsa, to'g'ridan-to'g'ri o'tamiz
-        if (!APP_CONFIG.ads.skipAds && !isAdLoaded) {
-          Alert.alert(
-            'Reklama Yuklanmoqda',
-            'Reklama hozircha tayyor emas. Iltimos, biroz kuting va qaytadan urinib ko\'ring.',
-            [{ text: 'OK' }]
-          );
-          setIsPreparing(false);
-          return;
+      // Reklamasiz PRO versiya - to'g'ridan-to'g'ri ajratamiz
+      if (APP_CONFIG.ads.skipAds) {
+        console.log('🌟 PRO versiya - reklama yo\'q');
+        navigateToProcessing();
+        return;
+      }
+
+      // Reklamali versiya - rewarded ad ko'rsatamiz
+      if (!isAdLoaded) {
+        Alert.alert(
+          'Reklama Yuklanmoqda',
+          'Reklama hozircha tayyor emas. Iltimos, biroz kuting va qaytadan urinib ko\'ring.',
+          [{ text: 'OK' }]
+        );
+        setIsPreparing(false);
+        return;
+      }
+
+      // Reklamani ko'rsatamiz
+      const rewardEarned = await showAd(
+        () => {
+          console.log('✅ Reward earned, allowing separation');
+        },
+        () => {
+          console.log('Ad closed');
         }
+      );
+
+      if (rewardEarned) {
         navigateToProcessing();
       } else {
-        // Reklamani ko'rsatamiz
-        const rewardEarned = await showAd(
-          () => {
-            // Reward earned - foydalanuvchi reklamani to'liq ko'rdi
-            console.log('✅ Reward earned, allowing separation');
-          },
-          () => {
-            // Ad closed
-            console.log('Ad closed');
-          }
+        Alert.alert(
+          'Reklama Yopildi',
+          'Audio ajratish uchun reklamani to\'liq ko\'rishingiz kerak. Iltimos, qaytadan urinib ko\'ring.',
+          [{ text: 'OK' }]
         );
-
-        if (rewardEarned) {
-          // Reklama to'liq ko'rildi, ajratishni boshlaymiz
-          navigateToProcessing();
-        } else {
-          // Foydalanuvchi reklamani yopdi
-          Alert.alert(
-            'Reklama Yopildi',
-            'Audio ajratish uchun reklamani to\'liq ko\'rishingiz kerak. Iltimos, qaytadan urinib ko\'ring.',
-            [{ text: 'OK' }]
-          );
-          setIsPreparing(false);
-        }
+        setIsPreparing(false);
       }
     } catch (error) {
       console.error('Processing start error:', error);
@@ -137,7 +136,15 @@ export default function HomeScreen() {
           <View style={styles.logoContainer}>
             <MaterialIcons name="music-note" size={60} color="#8B5CF6" />
           </View>
-          <Text style={styles.title}>{APP_CONFIG.appName}</Text>
+          <View style={styles.titleContainer}>
+            <Text style={styles.title}>{APP_CONFIG.appName}</Text>
+            {APP_CONFIG.isPremiumVersion && (
+              <View style={styles.proLabelInHeader}>
+                <MaterialIcons name="workspace-premium" size={14} color="#fff" />
+                <Text style={styles.proLabelText}>PRO</Text>
+              </View>
+            )}
+          </View>
           <Text style={styles.subtitle}>
             Ovoz va minusni ajratib bering
           </Text>
@@ -223,10 +230,10 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={[
                 styles.processButton, 
-                (isPreparing || isAdLoading) && styles.processButtonDisabled
+                (isPreparing || (!APP_CONFIG.ads.skipAds && isAdLoading)) && styles.processButtonDisabled
               ]}
               onPress={startProcessing}
-              disabled={isPreparing || isAdLoading}
+              disabled={isPreparing || (!APP_CONFIG.ads.skipAds && isAdLoading)}
               activeOpacity={0.8}
               testID="start-processing-button"
             >
@@ -236,25 +243,39 @@ export default function HomeScreen() {
                 <>
                   <MaterialIcons name="play-circle-filled" size={28} color="#fff" />
                   <Text style={styles.processButtonText}>
-                    Reklamani ko{'\u2019'}rib ajratish
+                    {APP_CONFIG.ads.skipAds 
+                      ? 'Ajratishni Boshlash' 
+                      : `Reklamani ko${'\u2019'}rib ajratish`}
                   </Text>
                 </>
               )}
             </TouchableOpacity>
 
-            {/* Ad Status Indicator */}
-            <View style={styles.adStatusContainer}>
-              <MaterialIcons 
-                name={isAdLoaded ? "check-circle" : "hourglass-empty"} 
-                size={16} 
-                color={isAdLoaded ? "#10B981" : "#F59E0B"} 
-              />
-              <Text style={styles.adStatusText}>
-                {isAdLoaded 
-                  ? "Reklama tayyor - ajratishni boshlash mumkin" 
-                  : "Reklama yuklanmoqda..."}
-              </Text>
-            </View>
+            {/* Ad Status Indicator - Faqat reklamali versiyada */}
+            {!APP_CONFIG.ads.skipAds && (
+              <View style={styles.adStatusContainer}>
+                <MaterialIcons 
+                  name={isAdLoaded ? "check-circle" : "hourglass-empty"} 
+                  size={16} 
+                  color={isAdLoaded ? "#10B981" : "#F59E0B"} 
+                />
+                <Text style={styles.adStatusText}>
+                  {isAdLoaded 
+                    ? "Reklama tayyor - ajratishni boshlash mumkin" 
+                    : "Reklama yuklanmoqda..."}
+                </Text>
+              </View>
+            )}
+
+            {/* PRO Badge - faqat reklamasiz versiyada */}
+            {APP_CONFIG.ads.skipAds && (
+              <View style={styles.proBadgeContainer}>
+                <MaterialIcons name="workspace-premium" size={16} color="#F59E0B" />
+                <Text style={styles.proBadgeText}>
+                  PRO Versiya - Reklamasiz va Cheksiz
+                </Text>
+              </View>
+            )}
           </>
         )}
 
@@ -268,17 +289,21 @@ export default function HomeScreen() {
               </View>
               <Text style={styles.stepText}>Audio fayl yuklang</Text>
             </View>
-            <View style={styles.infoStep}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>2</Text>
+            {!APP_CONFIG.ads.skipAds && (
+              <View style={styles.infoStep}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>2</Text>
+                </View>
+                <Text style={styles.stepText}>
+                  Qisqa reklamani ko{'\u2019'}ring
+                </Text>
               </View>
-              <Text style={styles.stepText}>
-                Qisqa reklamani ko{'\u2019'}ring
-              </Text>
-            </View>
+            )}
             <View style={styles.infoStep}>
               <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>3</Text>
+                <Text style={styles.stepNumberText}>
+                  {APP_CONFIG.ads.skipAds ? '2' : '3'}
+                </Text>
               </View>
               <Text style={styles.stepText}>
                 Ajratishni boshlang va natijani yuklab oling
@@ -291,7 +316,9 @@ export default function HomeScreen() {
         <View style={styles.footerNote}>
           <MaterialIcons name="info-outline" size={14} color="#666" />
           <Text style={styles.footerText}>
-            1 reklama = 1 ta minus ajratish imkoni
+            {APP_CONFIG.ads.skipAds 
+              ? 'PRO Versiya - Cheksiz ajratish, reklamasiz' 
+              : '1 reklama = 1 ta minus ajratish imkoni'}
           </Text>
         </View>
       </ScrollView>
@@ -329,6 +356,27 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: 'bold',
     color: '#fff',
+  },
+  titleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  proLabelInHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginTop: 4,
+  },
+  proLabelText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#fff',
+    letterSpacing: 0.5,
   },
   subtitle: {
     fontSize: 16,
@@ -466,6 +514,25 @@ const styles = StyleSheet.create({
   adStatusText: {
     fontSize: 13,
     color: '#9CA3AF',
+  },
+  proBadgeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 24,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: '#F59E0B15',
+    borderRadius: 20,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderColor: '#F59E0B30',
+  },
+  proBadgeText: {
+    fontSize: 13,
+    color: '#F59E0B',
+    fontWeight: '600',
   },
   infoContainer: {
     backgroundColor: '#1a1a1a',

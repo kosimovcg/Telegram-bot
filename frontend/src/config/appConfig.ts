@@ -1,14 +1,31 @@
 /**
  * App Configuration
  * Bu yerda ilova sozlamalarini osongina o'zgartirishingiz mumkin
+ * 
+ * ============================================
+ * MUHIM: 2 XIL VERSIYA UCHUN
+ * ============================================
+ * 
+ * 🆓 BEPUL VERSIYA (Reklamali) - PlayMarket uchun:
+ *    noAdsVersion: false  ← PlayMarket uchun shunday qiling
+ * 
+ * 💎 PREMIUM VERSIYA (Reklamasiz) - Telegram'da sotish uchun:
+ *    noAdsVersion: true   ← Telegram orqali sotish uchun shunday qiling
+ * 
+ * ============================================
  */
+
+// ⭐ BU YERNI O'ZGARTIRING - VERSIYANI TANLASH UCHUN
+const NO_ADS_VERSION = false; // true = Reklamasiz (Telegram), false = Reklamali (PlayMarket)
+// ============================================
 
 export const APP_CONFIG = {
   // ============================================
   // App Info
   // ============================================
-  appName: 'Vocal Separator',
+  appName: NO_ADS_VERSION ? 'Vocal Separator PRO' : 'Vocal Separator',
   appVersion: '1.0.0',
+  isPremiumVersion: NO_ADS_VERSION, // PRO versiya belgisi
   
   // ============================================
   // Telegram Bot
@@ -23,23 +40,22 @@ export const APP_CONFIG = {
   // Reklama Strategiyasi
   // ============================================
   ads: {
-    // 1 reklama = nechta ajratish imkoni
-    rewardsPerAd: 1,
+    // Reklamani umuman ko'rsatmaslik (PRO versiya uchun)
+    skipAds: NO_ADS_VERSION,
     
     // Banner reklamalar ko'rsatilsinmi
-    showBanner: true,
+    showBanner: !NO_ADS_VERSION,
     
-    // Reklamani bo'sh o'tkazib yuborish (test uchun)
-    skipAds: false,
+    // 1 reklama = nechta ajratish imkoni
+    rewardsPerAd: 1,
   },
   
   // ============================================
-  // AdMob IDs (Production)
+  // AdMob IDs (faqat reklamali versiyada ishlatiladi)
   // ============================================
   admob: {
     appId: 'ca-app-pub-9174580381841093~3984804009',
     rewardedAdUnitId: 'ca-app-pub-9174580381841093/1449571780',
-    // Banner Ad Unit ID - keyinchalik AdMob da yarating va shu yerga qo'ying
     bannerAdUnitId: 'ca-app-pub-9174580381841093/1449571780',
   },
   
@@ -47,13 +63,8 @@ export const APP_CONFIG = {
   // Audio Sozlamalari
   // ============================================
   audio: {
-    // Qo'llab-quvvatlanadigan formatlar
     supportedFormats: ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac'],
-    
-    // Maksimum fayl hajmi (MB)
     maxFileSizeMB: 100,
-    
-    // Output format
     outputFormat: 'm4a',
   },
   
@@ -61,7 +72,7 @@ export const APP_CONFIG = {
   // Premium/Subscription (kelajakda)
   // ============================================
   premium: {
-    enabled: false, // Hozircha o'chiq
+    enabled: false,
     productId: 'vocal_separator_premium_monthly',
     priceDisplay: '$2.99/oy',
   },
